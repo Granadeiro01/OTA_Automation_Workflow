@@ -1,0 +1,50 @@
+GMAIL CONDITIONAL REVIEW REQUEST — IMPLEMENTATION CHECKLIST
+============================================================
+
+YOUR GOOGLE OAUTH2 CLIENT ID:
+142373879135-a5sqbdk9457ovfqe8fhn4i89tu66ejna.apps.googleusercontent.com
+
+FILES MODIFIED:
+  ✓ requirements.txt                    — Added google-auth-oauthlib
+  ✓ config.py                           — Added Gmail OAuth fields
+  ✓ .env.example                        — Added Gmail documentation
+  ✓ scheduler.py                        — Changed trigger +1→+5 days, added callback
+  ✓ main.py                             — Pass cfg to schedule_messages_for_booking()
+
+FILES CREATED:
+  ✓ gmail_checker.py                    — Gmail API integration
+  ✓ setup_gmail_auth.py                 — OAuth2 setup utility
+  ✓ GMAIL_SETUP.md                      — Detailed setup guide
+  ✓ PLAN.md (updated)                   — Added Phase 5 documentation
+
+TO ACTIVATE:
+  [ ] 1. Download OAuth2 client secret JSON from Google Cloud Console
+         → Save as: gmail_client_secret.json (in project root)
+  
+  [ ] 2. Run local setup to generate token
+         $ GMAIL_OAUTH_CLIENT_SECRET_JSON=./gmail_client_secret.json python setup_gmail_auth.py
+         → Creates: data/gmail_token.json
+  
+  [ ] 3. Update .env with these two lines:
+         GMAIL_OAUTH_CLIENT_SECRET_JSON=./gmail_client_secret.json
+         GMAIL_OAUTH_TOKEN_JSON=./data/gmail_token.json
+  
+  [ ] 4. Commit and deploy
+         $ git add .
+         $ git commit -m "Add conditional review request logic"
+         $ git push
+  
+  [ ] 5. Test by checking logs after a review_request job fires
+         Monitor for: "Review email detected" or "No review email found"
+
+HOW IT WORKS:
+  • Trigger: checkout_date + 5 days at 10:00 AM
+  • Action: Search Gmail for "from:(airbnb.com OR vrbo.com) subject:(review)"
+  • Result: Skip if found, send if not found
+  • Fallback: Always send if Gmail not configured (with WARNING)
+
+OPTIONAL: For Railway deployment
+  • Mount a volume at /app/data/ to persist gmail_token.json
+  • Or: Store token as base64 in a Railway secret
+
+NEXT: Read GMAIL_SETUP.md for detailed step-by-step instructions

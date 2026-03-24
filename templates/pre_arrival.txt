@@ -1,0 +1,15 @@
+Dear {{ guest_first_name }},
+
+Today marks another exciting milestone - two actual days before you arrive and I can't wait to show you our Portuguese Hospitality :) ! Here's everything to make sure your arrival feels effortless:
+
+You'll find our lovely property at {{ property_address }}. Come by anytime after {{ checkin_time }} , the house will be ready for you. Would you not be able to find the property right away, please use the restaurant Dumar d'benagil (R. dos Pescadores, Benagil, 8400-401 Lagoa, Portugal) as your reference. The house will be right on the side of it!
+
+{{ checkin_instructions }}
+
+For WiFi, the network is {{ wifi_name }} and the password is {{ wifi_password }}.
+
+Anything you're wondering about before you get here? Anything at all, just reach out. I'm here to make sure your arrival is exactly what you need it to be.
+
+See you in a little while and wishing you a safe trip 
+
+Yours truly, Andre

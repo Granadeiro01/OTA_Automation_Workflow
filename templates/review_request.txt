@@ -1,0 +1,3 @@
+Hi {{ guest_first_name }},
+
+Thank you for staying at {{ property_name }} — I hope you had a wonderful time. If you enjoyed your stay, I'd really appreciate a review on {{ platform }}; it means a lot and helps future guests feel confident booking. You're always welcome back!

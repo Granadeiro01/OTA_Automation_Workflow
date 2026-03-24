@@ -1,0 +1,25 @@
+# Secrets
+.env
+credentials.json
+
+# Runtime state
+data/state.json
+data/jobs.sqlite
+
+# Logs
+logs/
+
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+.venv/
+venv/
+*.egg-info/
+dist/
+build/
+
+# IDE
+.vscode/
+.idea/
+*.swp

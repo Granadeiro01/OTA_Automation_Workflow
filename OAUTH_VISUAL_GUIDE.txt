@@ -1,0 +1,189 @@
+================================================================================
+                    OAUTH2 SETUP - VISUAL GUIDE
+================================================================================
+
+YOUR PROJECT: airbnb-bot-491210
+YOUR CLIENT ID: 142373879135-a5sqbdk9457ovfqe8fhn4i89tu66ejna.apps.googleusercontent.com
+
+================================================================================
+STEP 1: OPEN GOOGLE CLOUD CONSOLE
+================================================================================
+
+Go to: https://console.cloud.google.com/apis/credentials
+
+You should see this page:
+
+    ┌────────────────────────────────────────────────────────────────┐
+    │  Google Cloud                              [Profile] [✓ Signed in] │
+    ├────────────────────────────────────────────────────────────────┤
+    │                                                                  │
+    │  Select Project:  [airbnb-bot-491210            ▼]  ← Make sure! │
+    │                                                                  │
+    │  ┌─────────────────────────────────────────────────────────────┤
+    │  │ Credentials                                                  │
+    │  │                                                              │
+    │  │ [+ Create Credentials ▼]  [+ Create Credentials]            │  ← Click this
+    │  │                                                              │
+    │  │ APPLICATION DEFAULT CREDENTIALS                             │
+    │  │ [Download as JSON]  [Revoke]                                │
+    │  │                                                              │
+    │  │ OAuth 2.0 Client IDs                                        │
+    │  │ ┌──────────────────────────────────────────────────────────┐
+    │  │ │ Credentials may already exist here                      │
+    │  │ │ OR be empty (you'll create one)                         │
+    │  │ └──────────────────────────────────────────────────────────┘
+
+================================================================================
+STEP 2: CREATE OAUTH2 CREDENTIALS
+================================================================================
+
+Click: [+ Create Credentials]
+
+    ┌──────────────────────────┐
+    │ Create credentials       │
+    ├──────────────────────────┤
+    │ □ API key                │
+    │ □ Service account        │
+    │ ☒ OAuth Client ID   ← SELECT THIS │
+    │ □ OAuth 2.0 token        │
+    │ □ Help me choose         │
+    └──────────────────────────┘
+
+================================================================================
+STEP 3: CONFIGURE CONSENT SCREEN (if prompted)
+================================================================================
+
+If you see "Consent Screen", follow this:
+
+    ┌──────────────────────────────────────────────────────┐
+    │ OAuth consent screen                                 │
+    ├──────────────────────────────────────────────────────┤
+    │ User Type:                                           │
+    │  ○ Internal (Google Workspace users only)            │
+    │  ☒ External  ← SELECT THIS                           │
+    │                                                      │
+    │ [Create]  [Back]                                     │
+    └──────────────────────────────────────────────────────┘
+
+Then fill in the form:
+
+    ┌──────────────────────────────────────────────────────┐
+    │ Edit app registration                                │
+    ├──────────────────────────────────────────────────────┤
+    │ App name: [Gmail Review Checker____________]         │
+    │ User support email: [your-email@gmail.com_]          │
+    │ Developer contact: [your-email@gmail.com_]           │
+    │                                                      │
+    │ [Save and Continue]  [Back]                          │
+    └──────────────────────────────────────────────────────┘
+
+Skip optional fields, click "Save and Continue" again.
+
+Add your email as test user (optional), then go "Back to Credentials".
+
+================================================================================
+STEP 4: CREATE OAUTH CLIENT ID
+================================================================================
+
+You're back at Credentials page. Click [+ Create Credentials] again.
+
+Select: OAuth Client ID
+
+    ┌────────────────────────────────────────┐
+    │ Create OAuth Client ID                 │
+    ├────────────────────────────────────────┤
+    │ Application type:                      │
+    │  ☒ Desktop application  ← SELECT THIS  │
+    │  ○ Web application                     │
+    │  ○ Android                             │
+    │  ○ iOS                                 │
+    │  ○ Chrome App                          │
+    │                                        │
+    │ Name: [Gmail Review Checker    ]       │
+    │                                        │
+    │ [Create]  [Cancel]                     │
+    └────────────────────────────────────────┘
+
+Click [Create]
+
+================================================================================
+STEP 5: DOWNLOAD THE JSON
+================================================================================
+
+A popup appears:
+
+    ┌────────────────────────────────────────────────────┐
+    │ OAuth 2.0 Client Created                           │
+    ├────────────────────────────────────────────────────┤
+    │                                                    │
+    │ Your Client ID:                                    │
+    │ 142373879135-a5sqbdk9457ovfqe8fhn4i89tu66ejna... │
+    │                                                    │
+    │ [Download]  ← CLICK THIS        [Close]            │
+    │                                                    │
+    │ You can also download this later from the Oauth   │
+    │ 2.0 Client IDs section.                           │
+    └────────────────────────────────────────────────────┘
+
+Click [Download]
+
+The file will be saved to: ~/Downloads/client_secret_142373879135-...json
+
+================================================================================
+STEP 6: RENAME AND MOVE FILE
+================================================================================
+
+In terminal:
+
+    cd "/Users/andregranadeiro/Library/CloudStorage/OneDrive-IESEG/Property sync"
+
+    # Rename the file
+    mv ~/Downloads/client_secret_*.json ./gmail_client_secret.json
+
+    # Verify
+    ls -la gmail_client_secret.json
+
+You should see:
+    -rw-r--r--  1 user  staff  2345  Mar 24 21:30 gmail_client_secret.json
+
+================================================================================
+STEP 7: RUN SETUP SCRIPT
+================================================================================
+
+    GMAIL_OAUTH_CLIENT_SECRET_JSON=./gmail_client_secret.json python setup_gmail_auth.py
+
+This will:
+  1. Open your web browser
+  2. Show Google login screen
+  3. Ask for permission to access Gmail
+  4. Save token to: data/gmail_token.json
+
+================================================================================
+STEP 8: UPDATE .env
+================================================================================
+
+Open: .env
+
+Add these lines:
+
+    GMAIL_OAUTH_CLIENT_SECRET_JSON=./gmail_client_secret.json
+    GMAIL_OAUTH_TOKEN_JSON=./data/gmail_token.json
+
+Save the file.
+
+================================================================================
+DONE! ✓
+================================================================================
+
+Your bot is now configured to check Gmail for review notifications!
+
+Verify:
+    python test_gmail_oauth.py
+
+Expected output:
+    ✓ Credentials file exists
+    ✓ Valid OAuth2 structure
+    ✓ All endpoints reachable
+    ✓ All tests passed!
+
+================================================================================

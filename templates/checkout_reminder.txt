@@ -1,0 +1,13 @@
+Dear {{ guest_first_name }},
+
+Tomorrow marks the end of your time with us, and I wanted to say — thank you, from the bottom of my heart. It's been genuinely wonderful having you here.
+
+Before you leave, would you be so kind as to take the trash out to the street containers and strip the bed sheets and towels? (Stripping the sheets isn't essential, but it really does help us with cleaning.)
+
+When you leave, just leave the keys inside the property. No rush, no stress. 
+
+If you have any lingering thoughts about your stay ( things you loved, things you'd like to see different next time, anything at all ) I'd love to hear them. Your experience matters to me, and your feedback helps me create better moments for guests like you.
+
+Safe travels, and I hope you carry a piece of this beautiful time with you.
+
+Warmly, Andre

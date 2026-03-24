@@ -1,0 +1,11 @@
+Dear {{ guest_first_name }},
+
+Your booking is confirmed!! I'm genuinely excited to have you staying with us, in our beautiful property by the sea :)
+
+I wanted to reach out before you arrive because I know the anticipation of a new place comes with questions. Two days before you get here, I'll send everything you need (like the address, check-in details, WiFi, all of it). But more importantly, I'll make sure you feel completely at ease when you walk through that door.
+
+If anything comes up before then, or if there's something specific that would make your stay better, just let me know. I'm here for it.
+
+See you soon and looking forward to sharing this new exciting chapter of your life :)
+
+Yours truly, Andre

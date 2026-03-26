@@ -1,6 +1,8 @@
 # Secrets
 .env
 credentials.json
+gmail_client_secret.json
+data/gmail_token.json
 
 # Runtime state
 data/state.json

@@ -62,6 +62,13 @@ GMAIL_OAUTH_CLIENT_SECRET_JSON=./gmail_client_secret.json
 GMAIL_OAUTH_TOKEN_JSON=./data/gmail_token.json
 ```
 
+You can also use the new `!ENV` syntax if you prefer to keep secrets in the OS environment:
+
+```
+GMAIL_OAUTH_CLIENT_SECRET_JSON=!ENV:GMAIL_OAUTH_CLIENT_SECRET_JSON
+GMAIL_OAUTH_TOKEN_JSON=!ENV:GMAIL_OAUTH_TOKEN_JSON
+```
+
 ### Step 4: Deploy
 
 **For local/development:**

@@ -65,7 +65,7 @@ def get_scheduler() -> BackgroundScheduler:
     return scheduler
 
 
-def make_review_request_callback(booking, dispatch_fn, rendered_text, cfg):
+def make_review_request_callback(booking, dispatch_fn, rendered_text, cfg, guest_email=None, smtp_config=None):
     """
     Factory function to create a conditional review-request job callback.
 
@@ -77,9 +77,11 @@ def make_review_request_callback(booking, dispatch_fn, rendered_text, cfg):
 
     Args:
         booking: The Booking object (used for checkout_date, platform, booking_id)
-        dispatch_fn: Callable(template_name, message_text) -> None
+        dispatch_fn: Callable(template_name, message_text, guest_email, smtp_config) -> None
         rendered_text: The pre-rendered review_request message text
         cfg: The Config object (contains Gmail OAuth paths)
+        guest_email: Guest email address for sending (optional)
+        smtp_config: SmtpConfig object with Gmail SMTP credentials (optional)
 
     Returns:
         A zero-argument callable (closure) suitable for APScheduler.
@@ -104,13 +106,13 @@ def make_review_request_callback(booking, dispatch_fn, rendered_text, cfg):
                     "No review email found for booking %r — dispatching review_request.",
                     booking.booking_id,
                 )
-                dispatch_fn("review_request", rendered_text)
+                dispatch_fn("review_request", rendered_text, guest_email, smtp_config)
         except GmailNotConfiguredError:
             logger.warning(
                 "Gmail not configured — sending review_request unconditionally for booking %r.",
                 booking.booking_id,
             )
-            dispatch_fn("review_request", rendered_text)
+            dispatch_fn("review_request", rendered_text, guest_email, smtp_config)
         except Exception as e:
             logger.error(
                 "Gmail check failed for booking %r: %s — dispatching review_request anyway.",
@@ -118,7 +120,7 @@ def make_review_request_callback(booking, dispatch_fn, rendered_text, cfg):
                 e,
                 exc_info=True,
             )
-            dispatch_fn("review_request", rendered_text)
+            dispatch_fn("review_request", rendered_text, guest_email, smtp_config)
 
     return _callback
 
@@ -130,17 +132,19 @@ def schedule_messages_for_booking(
     renderer_fn: Callable[[str, dict], str],
     template_context: dict[str, str | int | float],
     cfg,
+    guest_email: str = None,
+    smtp_config=None,
 ) -> None:
     """
     Schedule 3 delayed message-dispatch jobs for one booking.
 
     Job 1 — Pre-arrival (id: "pre_arrival_{booking_id}"):
       run_date = checkin_date - 2 days at 09:00
-      calls: dispatch_fn("pre_arrival", renderer_fn("pre_arrival", template_context))
+      calls: dispatch_fn("pre_arrival", renderer_fn("pre_arrival", template_context), guest_email, smtp_config)
 
     Job 2 — Checkout reminder (id: "checkout_reminder_{booking_id}"):
       run_date = checkout_date - 1 day at 09:00
-      calls: dispatch_fn("checkout_reminder", ...)
+      calls: dispatch_fn("checkout_reminder", ..., guest_email, smtp_config)
 
     Job 3 — Review request (id: "review_request_{booking_id}"):
       run_date = checkout_date + 5 days at 10:00
@@ -154,10 +158,12 @@ def schedule_messages_for_booking(
     Args:
         scheduler: A started or not-yet-started BackgroundScheduler.
         booking: The Booking to schedule messages for.
-        dispatch_fn: Callable(template_name, message_text) -> None
+        dispatch_fn: Callable(template_name, message_text, guest_email, smtp_config) -> None
         renderer_fn: Callable(template_name, context) -> str
         template_context: Pre-built Jinja2 context dict for this booking.
         cfg: The Config object (contains Gmail OAuth config).
+        guest_email: Guest email address for sending (optional).
+        smtp_config: SmtpConfig object with Gmail SMTP credentials (optional).
     """
     now = datetime.now()
 
@@ -199,7 +205,12 @@ def schedule_messages_for_booking(
             func=dispatch_fn,
             trigger="date",
             run_date=run_date,
-            args=[template_name, renderer_fn(template_name, template_context)],
+            args=[
+                template_name,
+                renderer_fn(template_name, template_context),
+                guest_email,
+                smtp_config,
+            ],
             id=job_id,
             replace_existing=True,
             name=f"Message: {template_name} for {booking.guest_first_name}",
@@ -229,7 +240,14 @@ def schedule_messages_for_booking(
     else:
         rendered_review_text = renderer_fn("review_request", template_context)
         scheduler.add_job(
-            func=make_review_request_callback(booking, dispatch_fn, rendered_review_text, cfg),
+            func=make_review_request_callback(
+                booking,
+                dispatch_fn,
+                rendered_review_text,
+                cfg,
+                guest_email,
+                smtp_config,
+            ),
             trigger="date",
             run_date=review_run_date,
             args=[],

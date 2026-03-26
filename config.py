@@ -17,20 +17,54 @@ load_dotenv()
 logger = logging.getLogger(__name__)
 
 
+def _resolve_env_value(key: str, raw_value: str, required: bool = False) -> str:
+    """Resolve a config value, supporting !ENV syntax to reference other env vars."""
+    value = raw_value.strip()
+
+    if not value:
+        if required:
+            raise EnvironmentError(
+                f"Required environment variable '{key}' is missing or empty. "
+                "Check your .env file against .env.example."
+            )
+        return ""
+
+    if value.startswith("!ENV"):
+        if value == "!ENV":
+            target_key = key
+        elif value.startswith("!ENV:"):
+            target_key = value[5:].strip()
+        elif value.startswith("!ENV(") and value.endswith(")"):
+            target_key = value[5:-1].strip()
+        else:
+            raise ValueError(
+                f"Invalid !ENV syntax for '{key}': {raw_value!r}. "
+                "Use '!ENV', '!ENV:OTHER', or '!ENV(OTHER)'"
+            )
+
+        resolved = os.getenv(target_key, "").strip()
+        if not resolved:
+            if required:
+                raise EnvironmentError(
+                    f"Required environment variable '{target_key}' (via !ENV for '{key}') "
+                    "is missing or empty."
+                )
+            return ""
+        return resolved
+
+    return value
+
+
 def _require(key: str) -> str:
     """Return the value of an env var, raising EnvironmentError if missing or empty."""
-    value = os.getenv(key, "").strip()
-    if not value:
-        raise EnvironmentError(
-            f"Required environment variable '{key}' is missing or empty. "
-            "Check your .env file against .env.example."
-        )
-    return value
+    raw_value = os.getenv(key, "")
+    return _resolve_env_value(key, raw_value, required=True)
 
 
 def _optional(key: str, default: str = "") -> str:
     """Return the value of an env var, or a default if missing."""
-    return os.getenv(key, default).strip()
+    raw_value = os.getenv(key, default)
+    return _resolve_env_value(key, raw_value, required=False)
 
 
 @dataclass(frozen=True)
@@ -65,6 +99,10 @@ class Config:
     # Gmail OAuth (conditional review request logic)
     gmail_oauth_client_secret_json: str
     gmail_oauth_token_json: str
+
+    # Gmail SMTP (send templated messages to guests)
+    gmail_smtp_address: str      # e.g. "your.email@gmail.com"
+    gmail_smtp_app_password: str  # 16-char App Password (NOT regular password)
 
 
 def _load_config() -> Config:
@@ -101,6 +139,8 @@ def _load_config() -> Config:
         poll_interval_minutes=poll_interval_minutes,
         gmail_oauth_client_secret_json=_optional("GMAIL_OAUTH_CLIENT_SECRET_JSON"),
         gmail_oauth_token_json=_optional("GMAIL_OAUTH_TOKEN_JSON", "data/gmail_token.json"),
+        gmail_smtp_address=_optional("GMAIL_SMTP_ADDRESS"),
+        gmail_smtp_app_password=_optional("GMAIL_SMTP_APP_PASSWORD"),
     )
 
 
@@ -120,3 +160,11 @@ if __name__ == "__main__":
     print(f"  airbnb_ical_url:      {config.airbnb_ical_url[:40]}...")
     print(f"  google_sheets_id:     {config.google_sheets_id[:10]}...")
     print("config smoke test PASSED")
+
+    # Unit test for !ENV support (non-destructive)
+    os.environ["TEST_CONFIG_TEST"] = "xyz"
+    assert _resolve_env_value("TEST_CONFIG", "!ENV:TEST_CONFIG_TEST") == "xyz"
+    assert _resolve_env_value("TEST_CONFIG_TEST", "!ENV") == "xyz"
+    assert _resolve_env_value("TEST_CONFIG_TEST", "!ENV(TEST_CONFIG_TEST)") == "xyz"
+    del os.environ["TEST_CONFIG_TEST"]
+    print("!ENV expansion tests: PASSED")

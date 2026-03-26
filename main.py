@@ -44,12 +44,17 @@ from state_store import STATE_FILE, add_seen_id
 STATE_FILE_PATH: Path = STATE_FILE
 
 
-def dispatch_message(template_name: str, message_text: str) -> None:
+def dispatch_message(
+    template_name: str,
+    message_text: str,
+    guest_email: str = None,
+    smtp_config=None,
+) -> None:
     """
-    Dispatch a rendered message to the guest.
+    Dispatch a rendered message to the guest via email + log.
 
-    Current implementation: log the full message text at INFO level.
-    Future: send via Gmail reply-by-email to Airbnb/VRBO thread.
+    If guest_email and SMTP credentials are available: sends via Gmail SMTP.
+    Otherwise: logs the message (graceful degradation).
 
     Always logs the template name and first 80 chars as a preview.
     Never raises — a dispatch failure must not abort the booking pipeline.
@@ -57,6 +62,8 @@ def dispatch_message(template_name: str, message_text: str) -> None:
     Args:
         template_name: The template that was rendered (e.g. "pre_arrival").
         message_text: The full rendered message string.
+        guest_email: Guest's email address (optional).
+        smtp_config: SmtpConfig with Gmail credentials (optional).
     """
     try:
         preview = message_text[:80].replace("\n", " ")
@@ -65,9 +72,33 @@ def dispatch_message(template_name: str, message_text: str) -> None:
             template_name,
             preview,
         )
+
+        # Try to send via email if credentials available
+        if guest_email and smtp_config:
+            from email_sender import send_guest_email
+
+            subject = _get_email_subject(template_name)
+            success = send_guest_email(guest_email, subject, message_text, smtp_config)
+            if success:
+                logger.info("DISPATCH [%s] sent to %r via email", template_name, guest_email)
+                return
+
+        # Fallback: log the full message
         logger.info("DISPATCH [%s] full message:\n%s", template_name, message_text)
+
     except Exception as e:
         logger.error("dispatch_message failed for template %r: %s", template_name, e, exc_info=True)
+
+
+def _get_email_subject(template_name: str) -> str:
+    """Return appropriate email subject for each template type."""
+    subjects = {
+        "confirmation": "Your booking is confirmed! 🎉",
+        "pre_arrival": "Everything you need to know before arrival",
+        "checkout_reminder": "Checkout reminder for tomorrow",
+        "review_request": "How was your stay with us?",
+    }
+    return subjects.get(template_name, "Message from your host")
 
 
 def process_new_booking(
@@ -80,18 +111,19 @@ def process_new_booking(
     Full pipeline for one newly-detected booking. Steps run in this order:
 
     1. Build template context (message_renderer.build_template_context)
-    2. Render + dispatch confirmation message immediately
-    3. Append row to Google Sheets (sheets_writer.append_booking_row)
-    4. Write events to Google Calendar (calendar_writer.write_booking_to_calendars)
-    5. Schedule 3 delayed message jobs (scheduler.schedule_messages_for_booking)
-    6. Mark booking as seen: state_store.add_seen_id — ALWAYS LAST
+    2. Look up guest email from Google Sheets
+    3. Render + dispatch confirmation message immediately
+    4. Append row to Google Sheets (sheets_writer.append_booking_row)
+    5. Write events to Google Calendar (calendar_writer.write_booking_to_calendars)
+    6. Schedule 3 delayed message jobs (scheduler.schedule_messages_for_booking)
+    7. Mark booking as seen: state_store.add_seen_id — ALWAYS LAST
 
-    Step 6 is intentionally last. If any earlier step raises, the booking is
+    Step 7 is intentionally last. If any earlier step raises, the booking is
     NOT marked as seen and will be retried on the next poll cycle.
 
-    Steps 3 and 4 have their own error handling (they log and continue).
-    Steps 1, 2, 5 failures are logged and the exception is re-raised so
-    step 6 is not reached.
+    Steps 4 and 5 have their own error handling (they log and continue).
+    Steps 1, 2, 3, 6 failures are logged and the exception is re-raised so
+    step 7 is not reached.
 
     Args:
         booking: The new Booking to process.
@@ -108,15 +140,43 @@ def process_new_booking(
         logger.error("Failed to build template context for %r: %s", booking.booking_id, e, exc_info=True)
         raise
 
-    # Step 2: Render + dispatch confirmation immediately
+    # Step 2: Look up guest email from Sheets (non-fatal on failure)
+    guest_email = None
+    try:
+        from guest_email_lookup import get_guest_email
+
+        guest_email = get_guest_email(
+            booking.booking_id,
+            cfg.google_sheets_id,
+            cfg.google_service_account_json,
+        )
+        if guest_email:
+            logger.info("Found guest email for %r: %s", booking.booking_id, guest_email)
+        else:
+            logger.warning("No guest email found for %r — will log instead of sending", booking.booking_id)
+    except Exception as e:
+        logger.error("Email lookup failed for %r: %s", booking.booking_id, e, exc_info=True)
+        # Continue — email lookup failure does not block the pipeline
+
+    # Build SMTP config if credentials available
+    smtp_config = None
+    if cfg.gmail_smtp_address and cfg.gmail_smtp_app_password:
+        from email_sender import SmtpConfig
+
+        smtp_config = SmtpConfig(
+            gmail_address=cfg.gmail_smtp_address,
+            gmail_app_password=cfg.gmail_smtp_app_password,
+        )
+
+    # Step 3: Render + dispatch confirmation immediately
     try:
         confirmation = render_message("confirmation", context)
-        dispatch_message("confirmation", confirmation)
+        dispatch_message("confirmation", confirmation, guest_email, smtp_config)
     except Exception as e:
         logger.error("Failed to render/dispatch confirmation for %r: %s", booking.booking_id, e, exc_info=True)
         raise
 
-    # Step 3: Append to Google Sheets (non-fatal on failure)
+    # Step 4: Append to Google Sheets (non-fatal on failure)
     try:
         append_booking_row(
             cfg.google_sheets_id,
@@ -127,7 +187,7 @@ def process_new_booking(
         logger.error("Sheets write failed for %r: %s", booking.booking_id, e, exc_info=True)
         # Continue — Sheets failure does not block the rest of the pipeline
 
-    # Step 4: Write Google Calendar events (non-fatal on failure)
+    # Step 5: Write Google Calendar events (non-fatal on failure)
     try:
         write_booking_to_calendars(
             booking,
@@ -139,7 +199,7 @@ def process_new_booking(
         logger.error("Calendar write failed for %r: %s", booking.booking_id, e, exc_info=True)
         # Continue — Calendar failure does not block the rest of the pipeline
 
-    # Step 5: Schedule delayed messages
+    # Step 6: Schedule delayed messages
     try:
         schedule_messages_for_booking(
             scheduler,
@@ -148,12 +208,14 @@ def process_new_booking(
             render_message,
             context,
             cfg,
+            guest_email,
+            smtp_config,
         )
     except Exception as e:
         logger.error("Failed to schedule messages for %r: %s", booking.booking_id, e, exc_info=True)
         raise
 
-    # Step 6: Mark as seen — ALWAYS LAST
+    # Step 7: Mark as seen — ALWAYS LAST
     add_seen_id(booking.booking_id, state_path)
     logger.info("Booking %r fully processed.", booking.booking_id)
 
